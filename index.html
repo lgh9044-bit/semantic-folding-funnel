@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semantic Folding Funnel | 시적 접힘 깔때기</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;700;900&family=Noto+Sans+KR:wght@400;500;700;800&display=swap');
+
+    :root {
+      --ink: #f5efe2;
+      --muted: rgba(245, 239, 226, 0.66);
+      --dim: rgba(245, 239, 226, 0.42);
+      --paper: #0f1117;
+      --panel: rgba(18, 20, 27, 0.78);
+      --panel-strong: rgba(26, 27, 35, 0.92);
+      --line: rgba(245, 239, 226, 0.15);
+      --gold: #d4af6a;
+      --rose: #e36b8c;
+      --cyan: #68d4d8;
+      --violet: #9f87ff;
+      --green: #8ddf9c;
+      --shadow: 0 22px 80px rgba(0,0,0,0.42);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); }
+    body {
+      font-family: 'Noto Sans KR', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(212, 175, 106, 0.20), transparent 32%),
+        radial-gradient(circle at 83% 28%, rgba(104, 212, 216, 0.12), transparent 30%),
+        radial-gradient(circle at 48% 88%, rgba(227, 107, 140, 0.13), transparent 34%),
+        linear-gradient(135deg, #08090d 0%, #11131c 48%, #0b0c10 100%);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.12;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+      mix-blend-mode: screen;
+    }
+
+    #app {
+      position: relative;
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr) 360px;
+      grid-template-rows: 92px minmax(0, 1fr) 150px;
+      gap: 14px;
+      height: 100vh;
+      padding: 18px;
+    }
+
+    header {
+      grid-column: 1 / 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; flex-direction: column; gap: 4px; }
+    .eyebrow { font-size: 12px; letter-spacing: 0.22em; color: var(--gold); text-transform: uppercase; font-weight: 800; }
+    h1 { margin: 0; font-family: 'Noto Serif KR', serif; font-size: clamp(24px, 3vw, 38px); letter-spacing: -0.045em; font-weight: 900; }
+    header p { max-width: 720px; margin: 0; color: var(--muted); line-height: 1.65; font-size: 14px; }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(25, 27, 36, 0.82), rgba(10, 12, 17, 0.72));
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+      min-height: 0;
+    }
+    .left, .right { display: flex; flex-direction: column; }
+    .panel-title {
+      padding: 18px 18px 12px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,0.025);
+    }
+    .panel-title h2 { margin: 0; font-family: 'Noto Serif KR', serif; font-size: 18px; letter-spacing: -0.025em; }
+    .panel-title p { margin: 7px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+    .panel-body { padding: 16px 18px; overflow: auto; min-height: 0; }
+
+    .stage {
+      position: relative;
+      border-radius: 30px;
+      overflow: hidden;
+      border: 1px solid rgba(245, 239, 226, 0.18);
+      background: radial-gradient(circle at 50% 45%, rgba(245,239,226,0.07), rgba(0,0,0,0.1) 45%, rgba(0,0,0,0.38));
+      box-shadow: inset 0 0 90px rgba(255,255,255,0.03), var(--shadow);
+    }
+    #canvas { width: 100%; height: 100%; display: block; }
+    .hud {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 10px;
+      pointer-events: none;
+    }
+    .metric {
+      min-width: 112px;
+      padding: 10px 12px;
+      border: 1px solid rgba(245,239,226,0.15);
+      border-radius: 16px;
+      background: rgba(9,10,14,0.62);
+      backdrop-filter: blur(12px);
+    }
+    .metric span { display: block; color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .metric strong { display: block; margin-top: 3px; font-family: 'Noto Serif KR', serif; font-size: 18px; color: var(--ink); }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 7px; font-weight: 700; }
+    textarea, input[type="text"] {
+      width: 100%;
+      border: 1px solid rgba(245,239,226,0.16);
+      background: rgba(5,6,9,0.48);
+      color: var(--ink);
+      border-radius: 16px;
+      padding: 12px;
+      font-family: 'Noto Sans KR', sans-serif;
+      outline: none;
+      line-height: 1.5;
+    }
+    textarea { min-height: 170px; resize: vertical; font-size: 12px; }
+    textarea:focus, input:focus { border-color: rgba(212,175,106,0.72); box-shadow: 0 0 0 3px rgba(212,175,106,0.12); }
+
+    .control { margin: 14px 0; }
+    .control-row { display: grid; grid-template-columns: 1fr 64px; gap: 12px; align-items: center; }
+    input[type="range"] { width: 100%; accent-color: var(--gold); }
+    .value {
+      text-align: right;
+      color: var(--gold);
+      font-family: 'Noto Serif KR', serif;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 13px;
+      color: #0b0c10;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--gold), #f1d99d);
+      transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease;
+      box-shadow: 0 12px 24px rgba(212,175,106,0.18);
+    }
+    button.secondary { background: rgba(245,239,226,0.08); color: var(--ink); border: 1px solid rgba(245,239,226,0.16); box-shadow: none; }
+    button.rose { background: linear-gradient(135deg, var(--rose), #f5a3b8); }
+    button.cyan { background: linear-gradient(135deg, var(--cyan), #b8eff0); }
+    button:hover { transform: translateY(-1px); box-shadow: 0 16px 30px rgba(212,175,106,0.25); }
+    button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .legend { display: grid; gap: 8px; margin-top: 16px; }
+    .legend-item { display: grid; grid-template-columns: 14px 1fr; gap: 10px; align-items: start; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; margin-top: 3px; }
+
+    .gallery {
+      grid-column: 1 / 4;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 14px;
+    }
+    .gallery-intro { padding: 18px; }
+    .gallery-intro h2 { margin: 0; font-family: 'Noto Serif KR', serif; font-size: 18px; }
+    .gallery-intro p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+    #conformations {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding: 14px;
+    }
+    .card {
+      flex: 0 0 220px;
+      border: 1px solid rgba(245,239,226,0.15);
+      border-radius: 20px;
+      background: rgba(8,9,13,0.62);
+      padding: 12px;
+      cursor: pointer;
+      transition: border .16s ease, transform .16s ease, background .16s ease;
+    }
+    .card:hover, .card.active { border-color: rgba(212,175,106,0.72); transform: translateY(-2px); background: rgba(35,31,24,0.74); }
+    .card h3 { margin: 0 0 8px; font-size: 14px; font-family: 'Noto Serif KR', serif; }
+    .card .mini { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; color: var(--muted); font-size: 11px; }
+    .empty { color: var(--dim); font-size: 13px; align-self: center; padding: 16px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 5px 5px 0 0;
+      padding: 6px 9px;
+      border: 1px solid rgba(245,239,226,0.14);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      background: rgba(245,239,226,0.04);
+    }
+    .equation {
+      border-left: 2px solid var(--gold);
+      padding: 10px 0 10px 12px;
+      margin: 12px 0;
+      color: var(--muted);
+      font-family: 'Noto Serif KR', serif;
+      line-height: 1.7;
+      background: rgba(212,175,106,0.04);
+      border-radius: 0 14px 14px 0;
+    }
+
+    @media (max-width: 1120px) {
+      #app { grid-template-columns: 1fr; grid-template-rows: auto 54vh auto auto; overflow-y: auto; height: auto; min-height: 100vh; }
+      header, .gallery { grid-column: 1; }
+      .gallery { grid-template-columns: 1fr; }
+      body { overflow: auto; }
+      .hud { grid-template-columns: repeat(2, auto); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">
+        <div class="eyebrow">Axiomatic Poetic Folding</div>
+        <h1>의미론적 접힘 깔때기</h1>
+      </div>
+      <p>시의 구절 좌표가 만든 위상적 에너지 지형 위에서, 좋아하는 의미와 싫어하는 의미가 연결된 사슬이 여러 국소 수렴 형상으로 접힌다.</p>
+    </header>
+
+    <aside class="panel left">
+      <div class="panel-title">
+        <h2>구절 좌표가 만든 깔때기</h2>
+        <p>각 구절점은 의미론적 포텐셜 우물을 만들고, 전체 분포는 해석 사슬이 내려가는 지형을 형성한다.</p>
+      </div>
+      <div class="panel-body">
+        <div class="equation">F(q)=B(q)+Σ wᵢφ(||q-pᵢ||)+ΣAᵢⱼψ(q)</div>
+        <div id="versePills"></div>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background: var(--gold)"></span><span>금색 점: 시의 구절 좌표. 점의 크기는 해당 구절의 해석적 강도를 뜻한다.</span></div>
+          <div class="legend-item"><span class="swatch" style="background: var(--cyan)"></span><span>청록 선: 현재 접히는 의미 사슬. 순서가 보존되므로 점이 아니라 사슬로 움직인다.</span></div>
+          <div class="legend-item"><span class="swatch" style="background: var(--rose)"></span><span>분홍 노드: 혐오·거부 의미가 강한 단어. 바깥으로 밀리거나 오히려 중심 결절이 될 수 있다.</span></div>
+          <div class="legend-item"><span class="swatch" style="background: var(--green)"></span><span>초록 노드: 선호·친밀 의미가 강한 단어. 낮은 에너지 영역에 응집하려는 경향을 갖는다.</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <canvas id="canvas"></canvas>
+      <div class="hud">
+        <div class="metric"><span>에너지</span><strong id="energyMetric">0.00</strong></div>
+        <div class="metric"><span>안정도</span><strong id="stabilityMetric">0%</strong></div>
+        <div class="metric"><span>결절 수</span><strong id="knotMetric">0</strong></div>
+        <div class="metric"><span>단계</span><strong id="stepMetric">0</strong></div>
+      </div>
+    </main>
+
+    <aside class="panel right">
+      <div class="panel-title">
+        <h2>의미 사슬 입력</h2>
+        <p>단어 배열은 지금 제공하지 않아도 된다. 기본 예시를 수정하거나 무작위 재배열로 시작할 수 있다.</p>
+      </div>
+      <div class="panel-body">
+        <label for="chainInput">단어, 선호도, 혐오도, 감각성, 추상도</label>
+        <textarea id="chainInput" spellcheck="false"></textarea>
+        <div class="buttons">
+          <button id="applyWords" class="cyan">입력 적용</button>
+          <button id="shuffleWords" class="secondary">무작위 배열</button>
+        </div>
+
+        <div class="control">
+          <label>깔때기 강도</label>
+          <div class="control-row"><input id="funnelStrength" type="range" min="0.1" max="2.4" step="0.05" value="1.05"><span class="value" id="funnelValue">1.05</span></div>
+        </div>
+        <div class="control">
+          <label>혐오 반발</label>
+          <div class="control-row"><input id="aversionStrength" type="range" min="0" max="2" step="0.05" value="0.75"><span class="value" id="aversionValue">0.75</span></div>
+        </div>
+        <div class="control">
+          <label>해석 잡음</label>
+          <div class="control-row"><input id="noiseStrength" type="range" min="0" max="0.18" step="0.005" value="0.045"><span class="value" id="noiseValue">0.045</span></div>
+        </div>
+        <div class="control">
+          <label>접힘 온도</label>
+          <div class="control-row"><input id="temperature" type="range" min="0.1" max="1.6" step="0.05" value="0.85"><span class="value" id="temperatureValue">0.85</span></div>
+        </div>
+        <div class="buttons">
+          <button id="foldButton">접힘 실행</button>
+          <button id="saveButton" class="rose">형상 저장</button>
+          <button id="resetButton" class="secondary">초기화</button>
+          <button id="exportButton" class="secondary">JSON 내보내기</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="panel gallery">
+      <div class="gallery-intro">
+        <h2>국소 수렴 형상 갤러리</h2>
+        <p>접힘을 여러 번 실행하고 저장하면, 서로 다른 안정 형상들이 이곳에 쌓인다. 독자는 정답이 아니라 자신이 공명하는 수렴형을 선택한다.</p>
+      </div>
+      <div id="conformations"><div class="empty">아직 저장된 형상이 없어. 접힘을 실행한 뒤 ‘형상 저장’을 눌러봐.</div></div>
+    </section>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const canvas = document.getElementById('canvas');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x090a0f, 0.055);
+
+    const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 120);
+    camera.position.set(6.4, 6.0, 8.2);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    camera.lookAt(0, 0, 0);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4;
+    controls.maxDistance = 18;
+
+    scene.add(new THREE.AmbientLight(0xf5efe2, 0.52));
+    const key = new THREE.DirectionalLight(0xffe0a6, 1.25);
+    key.position.set(4, 6, 5);
+    scene.add(key);
+    const rim = new THREE.PointLight(0x68d4d8, 1.8, 18);
+    rim.position.set(-5, 2.4, 5);
+    scene.add(rim);
+
+    const root = new THREE.Group();
+    scene.add(root);
+
+    const versePoints = [
+      { text: '빛의 공리', x: -2.9, y: 0.9, z: 1.4, weight: 0.92, tension: 0.32 },
+      { text: '물성의 감각', x: -1.2, y: -0.8, z: 0.7, weight: 0.74, tension: 0.58 },
+      { text: '혐오의 결절', x: 1.0, y: 1.6, z: -0.15, weight: 0.88, tension: 0.95 },
+      { text: '논리의 능선', x: 2.6, y: -0.55, z: 1.05, weight: 0.7, tension: 0.65 },
+      { text: '망각의 우물', x: 0.15, y: -2.15, z: -0.65, weight: 1.0, tension: 0.72 },
+      { text: '연민의 경사', x: -0.6, y: 1.8, z: -1.0, weight: 0.68, tension: 0.42 }
+    ];
+
+    const defaultWords = [
+      ['빛', 0.92, 0.05, 0.82, 0.28], ['혐오', -0.82, 0.95, 0.48, 0.62], ['물', 0.42, 0.08, 0.94, 0.18],
+      ['철', -0.12, 0.32, 0.72, 0.35], ['연민', 0.78, 0.04, 0.38, 0.72], ['수식', 0.64, 0.12, 0.16, 0.96],
+      ['피부', 0.18, 0.38, 0.98, 0.12], ['망각', -0.34, 0.68, 0.22, 0.88], ['숲', 0.72, 0.06, 0.88, 0.25],
+      ['문장', 0.55, 0.18, 0.34, 0.78], ['어둠', -0.22, 0.44, 0.7, 0.52], ['증명', 0.44, 0.12, 0.08, 1.0]
+    ];
+
+    const state = {
+      words: [], positions: [], velocities: [], spheres: [], chainLine: null,
+      running: false, step: 0, energy: 0, stability: 0, conformations: [], selectedIndex: -1
+    };
+
+    const mats = {
+      nodeLike: new THREE.MeshStandardMaterial({ color: 0x8ddf9c, roughness: 0.38, metalness: 0.12, emissive: 0x1c4426, emissiveIntensity: 0.22 }),
+      nodeHate: new THREE.MeshStandardMaterial({ color: 0xe36b8c, roughness: 0.34, metalness: 0.08, emissive: 0x4f1725, emissiveIntensity: 0.3 }),
+      nodeNeutral: new THREE.MeshStandardMaterial({ color: 0x68d4d8, roughness: 0.4, metalness: 0.12, emissive: 0x143f44, emissiveIntensity: 0.2 }),
+      verse: new THREE.MeshStandardMaterial({ color: 0xd4af6a, roughness: 0.3, metalness: 0.18, emissive: 0x5a3d12, emissiveIntensity: 0.35 }),
+      attractor: new THREE.MeshBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.08, side: THREE.DoubleSide, wireframe: true }),
+      funnel: new THREE.MeshStandardMaterial({ color: 0x7b6ad7, transparent: true, opacity: 0.24, roughness: 0.8, metalness: 0.04, side: THREE.DoubleSide, depthWrite: false }),
+      line: new THREE.LineBasicMaterial({ color: 0x68d4d8, transparent: true, opacity: 0.92 }),
+      grid: new THREE.LineBasicMaterial({ color: 0xf5efe2, transparent: true, opacity: 0.08 })
+    };
+
+    function makeTextSprite(text, color = '#f5efe2') {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.font = '700 34px Noto Sans KR, sans-serif';
+      ctx.fillStyle = 'rgba(7,8,12,0.68)';
+      ctx.roundRect(12, 24, 488, 70, 22); ctx.fill();
+      ctx.fillStyle = color; ctx.fillText(text, 34, 70);
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(1.9, .48, 1);
+      return sp;
+    }
+
+    function funnelHeight(x, y) {
+      const r = Math.sqrt(x*x + y*y);
+      let z = 1.05 * Math.log(0.55 + r) - 1.5;
+      for (const p of versePoints) {
+        const dx = x - p.x, dy = y - p.y;
+        const d2 = dx*dx + dy*dy;
+        z -= p.weight * 0.62 * Math.exp(-d2 / (0.82 + p.tension));
+        z += p.tension * 0.08 * Math.exp(-d2 / 0.32);
+      }
+      return z;
+    }
+
+    function buildFunnel() {
+      const size = 8.2, seg = 82;
+      const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), zPlane = pos.getZ(i);
+        pos.setY(i, funnelHeight(x, zPlane));
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mats.funnel);
+      root.add(mesh);
+
+      const wire = new THREE.Mesh(geo.clone(), mats.attractor);
+      wire.position.y += 0.012;
+      root.add(wire);
+    }
+
+    function buildGrid() {
+      const g = new THREE.Group();
+      for (let i = -4; i <= 4; i++) {
+        const a = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-4.4, -1.95, i), new THREE.Vector3(4.4, -1.95, i)]);
+        const b = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(i, -1.95, -4.4), new THREE.Vector3(i, -1.95, 4.4)]);
+        g.add(new THREE.Line(a, mats.grid)); g.add(new THREE.Line(b, mats.grid));
+      }
+      root.add(g);
+    }
+
+    function buildVersePoints() {
+      const pills = document.getElementById('versePills');
+      pills.innerHTML = '';
+      for (const p of versePoints) {
+        const y = funnelHeight(p.x, p.y) + 0.18;
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.08 + p.weight * 0.085, 28, 18), mats.verse);
+        s.position.set(p.x, y + p.z * 0.22, p.y);
+        root.add(s);
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.36 + p.weight * 0.24, 32, 16), new THREE.MeshBasicMaterial({ color: 0xd4af6a, transparent: true, opacity: 0.055, wireframe: true }));
+        halo.position.copy(s.position); root.add(halo);
+        const label = makeTextSprite(p.text, '#f1d99d');
+        label.position.copy(s.position).add(new THREE.Vector3(0.05, 0.34, 0));
+        root.add(label);
+        const pill = document.createElement('span');
+        pill.className = 'pill';
+        pill.textContent = `${p.text} · w ${p.weight.toFixed(2)}`;
+        pills.appendChild(pill);
+      }
+    }
+
+    function parseWords() {
+      const rows = document.getElementById('chainInput').value.split('\n').map(v => v.trim()).filter(Boolean);
+      const parsed = rows.map(row => {
+        const [word, preference = 0, aversion = 0, sensory = 0.5, abstraction = 0.5] = row.split(',').map(v => v.trim());
+        return { word, preference: clamp(parseFloat(preference), -1, 1), aversion: clamp(parseFloat(aversion), 0, 1), sensory: clamp(parseFloat(sensory), 0, 1), abstraction: clamp(parseFloat(abstraction), 0, 1) };
+      }).filter(w => w.word);
+      state.words = parsed.length ? parsed : defaultWords.map(toWord);
+      resetChain();
+    }
+
+    function toWord(a) { return { word: a[0], preference: a[1], aversion: a[2], sensory: a[3], abstraction: a[4] }; }
+    function clamp(v, min, max) { return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : min; }
+    function rand(min, max) { return min + Math.random() * (max - min); }
+
+    function fillDefaultInput() {
+      document.getElementById('chainInput').value = defaultWords.map(w => w.join(', ')).join('\n');
+    }
+
+    function resetChain() {
+      for (const s of state.spheres) root.remove(s);
+      state.spheres = [];
+      if (state.chainLine) root.remove(state.chainLine);
+      state.positions = [];
+      state.velocities = [];
+      state.step = 0; state.running = false; state.energy = 0; state.stability = 0;
+      const n = state.words.length || 1;
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * Math.PI * 2;
+        const radius = 3.1 + 0.25 * Math.sin(i * 1.7);
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+        const y = 1.95 + 0.22 * Math.sin(i * 0.9);
+        state.positions.push(new THREE.Vector3(x, y, z));
+        state.velocities.push(new THREE.Vector3());
+        const w = state.words[i];
+        const mat = w.aversion > 0.55 ? mats.nodeHate : (w.preference > 0.45 ? mats.nodeLike : mats.nodeNeutral);
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.105 + w.sensory * 0.04, 28, 18), mat);
+        sphere.position.copy(state.positions[i]);
+        root.add(sphere); state.spheres.push(sphere);
+        const label = makeTextSprite(w.word, w.aversion > 0.55 ? '#ffb5c5' : (w.preference > 0.45 ? '#bff4c8' : '#c6f4f5'));
+        label.position.copy(sphere.position).add(new THREE.Vector3(0, 0.28, 0));
+        sphere.add(label);
+      }
+      state.chainLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(state.positions), mats.line);
+      root.add(state.chainLine);
+      updateLine(); updateMetrics();
+    }
+
+    function centralBasin() {
+      let acc = new THREE.Vector3(); let total = 0;
+      for (const p of versePoints) {
+        const y = funnelHeight(p.x, p.y) + p.z * 0.22;
+        acc.add(new THREE.Vector3(p.x, y, p.y).multiplyScalar(p.weight));
+        total += p.weight;
+      }
+      return acc.multiplyScalar(1 / total);
+    }
+
+    function gradientAt(v) {
+      const e = 0.035;
+      const h0 = funnelHeight(v.x, v.z);
+      const hx = funnelHeight(v.x + e, v.z) - funnelHeight(v.x - e, v.z);
+      const hz = funnelHeight(v.x, v.z + e) - funnelHeight(v.x, v.z - e);
+      return new THREE.Vector3(hx / (2*e), -1.0, hz / (2*e)).normalize().multiplyScalar(-1);
+    }
+
+    function stepSimulation() {
+      const fs = parseFloat(document.getElementById('funnelStrength').value);
+      const avs = parseFloat(document.getElementById('aversionStrength').value);
+      const noise = parseFloat(document.getElementById('noiseStrength').value);
+      const temp = parseFloat(document.getElementById('temperature').value);
+      const basin = centralBasin();
+      const rest = 0.58;
+      const forces = state.positions.map(() => new THREE.Vector3());
+      let energy = 0;
+
+      for (let i = 0; i < state.positions.length; i++) {
+        const pos = state.positions[i];
+        const word = state.words[i];
+        const surfaceY = funnelHeight(pos.x, pos.z);
+        const slope = gradientAt(pos).multiplyScalar(0.035 * fs * temp);
+        const vertical = new THREE.Vector3(0, (surfaceY + word.abstraction * 0.42 - pos.y) * 0.045 * fs, 0);
+        const toBasin = basin.clone().sub(pos).multiplyScalar(0.006 * fs * (1 + word.preference * 0.55));
+        const hatePush = pos.clone().sub(basin).normalize().multiplyScalar(0.006 * avs * word.aversion);
+        forces[i].add(slope).add(vertical).add(toBasin).add(hatePush);
+
+        for (const p of versePoints) {
+          const vp = new THREE.Vector3(p.x, funnelHeight(p.x, p.y) + p.z * 0.22, p.y);
+          const diff = vp.clone().sub(pos);
+          const d2 = Math.max(0.12, diff.lengthSq());
+          const pull = p.weight * Math.exp(-d2 / (3.0 + p.tension)) * (0.011 + word.sensory * 0.008) * fs;
+          forces[i].add(diff.normalize().multiplyScalar(pull * (1 - word.aversion * 0.22)));
+        }
+        forces[i].add(new THREE.Vector3(rand(-noise, noise), rand(-noise, noise) * 0.5, rand(-noise, noise)).multiplyScalar(0.35));
+        energy += Math.abs(pos.y - surfaceY) + basin.distanceTo(pos) * 0.12 + word.aversion * Math.max(0, 2.1 - basin.distanceTo(pos)) * 0.25;
+      }
+
+      for (let i = 0; i < state.positions.length - 1; i++) {
+        const a = state.positions[i], b = state.positions[i+1];
+        const diff = b.clone().sub(a); const len = Math.max(0.001, diff.length());
+        const f = diff.normalize().multiplyScalar((len - rest) * 0.038);
+        forces[i].add(f); forces[i+1].sub(f);
+      }
+
+      for (let i = 0; i < state.positions.length; i++) {
+        for (let j = i + 2; j < state.positions.length; j++) {
+          const wi = state.words[i], wj = state.words[j];
+          const diff = state.positions[j].clone().sub(state.positions[i]);
+          const len = Math.max(0.06, diff.length());
+          const prefSimilarity = 1 - Math.abs(wi.preference - wj.preference);
+          const sensoryAffinity = 1 - Math.abs(wi.sensory - wj.sensory);
+          const attraction = (prefSimilarity * 0.004 + sensoryAffinity * 0.003) * Math.exp(-len / 2.7);
+          const repulsion = (wi.aversion * wj.aversion * 0.014 + Math.max(0, -wi.preference * wj.preference) * 0.004) / (len * len);
+          const dir = diff.normalize();
+          forces[i].add(dir.clone().multiplyScalar(attraction - repulsion));
+          forces[j].add(dir.clone().multiplyScalar(-attraction + repulsion));
+        }
+      }
+
+      let avgV = 0;
+      for (let i = 0; i < state.positions.length; i++) {
+        state.velocities[i].multiplyScalar(0.91).add(forces[i]);
+        state.velocities[i].clampLength(0, 0.085 * temp);
+        state.positions[i].add(state.velocities[i]);
+        state.positions[i].x = clamp(state.positions[i].x, -4.2, 4.2);
+        state.positions[i].z = clamp(state.positions[i].z, -4.2, 4.2);
+        state.positions[i].y = clamp(state.positions[i].y, -2.1, 2.9);
+        state.spheres[i].position.copy(state.positions[i]);
+        avgV += state.velocities[i].length();
+      }
+      state.step += 1;
+      state.energy = energy / Math.max(1, state.positions.length);
+      state.stability = clamp(1 - avgV / Math.max(0.001, state.positions.length * 0.038), 0, 1);
+      updateLine(); updateMetrics();
+      if (state.step > 1500 || (state.step > 260 && state.stability > 0.91)) state.running = false;
+    }
+
+    function updateLine() {
+      if (!state.chainLine) return;
+      state.chainLine.geometry.dispose();
+      state.chainLine.geometry = new THREE.BufferGeometry().setFromPoints(state.positions);
+    }
+
+    function countKnots() {
+      let count = 0;
+      for (let i = 0; i < state.positions.length; i++) {
+        let near = 0;
+        for (let j = 0; j < state.positions.length; j++) {
+          if (i !== j && state.positions[i].distanceTo(state.positions[j]) < 0.72) near++;
+        }
+        if (near >= 3) count++;
+      }
+      return count;
+    }
+
+    function updateMetrics() {
+      document.getElementById('energyMetric').textContent = state.energy.toFixed(2);
+      document.getElementById('stabilityMetric').textContent = `${Math.round(state.stability * 100)}%`;
+      document.getElementById('knotMetric').textContent = countKnots();
+      document.getElementById('stepMetric').textContent = state.step;
+    }
+
+    function saveConformation() {
+      const avgPrefCenter = averageDistance(w => w.preference > 0.35);
+      const avgAversionCenter = averageDistance(w => w.aversion > 0.45);
+      const conformation = {
+        id: Date.now(),
+        title: `수렴형 ${state.conformations.length + 1}`,
+        energy: state.energy,
+        stability: state.stability,
+        knots: countKnots(),
+        preferenceCohesion: avgPrefCenter,
+        aversionCentrality: avgAversionCenter,
+        words: state.words.map(w => w.word),
+        positions: state.positions.map(p => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3) }))
+      };
+      state.conformations.push(conformation);
+      renderGallery();
+    }
+
+    function averageDistance(filter) {
+      const basin = centralBasin();
+      const items = state.positions.filter((_, i) => filter(state.words[i]));
+      if (!items.length) return 0;
+      return items.reduce((s, p) => s + basin.distanceTo(p), 0) / items.length;
+    }
+
+    function renderGallery() {
+      const box = document.getElementById('conformations');
+      box.innerHTML = '';
+      if (!state.conformations.length) {
+        box.innerHTML = '<div class="empty">아직 저장된 형상이 없어. 접힘을 실행한 뒤 ‘형상 저장’을 눌러봐.</div>';
+        return;
+      }
+      state.conformations.forEach((c, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card' + (idx === state.selectedIndex ? ' active' : '');
+        card.innerHTML = `<h3>${c.title}</h3><div class="mini">
+          <span>에너지</span><b>${c.energy.toFixed(2)}</b>
+          <span>안정도</span><b>${Math.round(c.stability * 100)}%</b>
+          <span>결절</span><b>${c.knots}</b>
+          <span>혐오 중심</span><b>${c.aversionCentrality.toFixed(2)}</b>
+        </div>`;
+        card.onclick = () => loadConformation(idx);
+        box.appendChild(card);
+      });
+    }
+
+    function loadConformation(idx) {
+      const c = state.conformations[idx];
+      state.selectedIndex = idx;
+      c.positions.forEach((p, i) => {
+        if (state.positions[i]) state.positions[i].set(p.x, p.y, p.z);
+      });
+      state.positions.forEach((p, i) => state.spheres[i].position.copy(p));
+      state.energy = c.energy; state.stability = c.stability; state.running = false;
+      updateLine(); updateMetrics(); renderGallery();
+    }
+
+    function exportJSON() {
+      const payload = { model: 'semantic-folding-funnel', versePoints, words: state.words, conformations: state.conformations };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'semantic-folding-funnel.json'; a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function shuffleWords() {
+      const rows = document.getElementById('chainInput').value.split('\n').filter(Boolean);
+      for (let i = rows.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rows[i], rows[j]] = [rows[j], rows[i]];
+      }
+      document.getElementById('chainInput').value = rows.join('\n');
+      parseWords();
+    }
+
+    function bindControls() {
+      for (const id of ['funnelStrength','aversionStrength','noiseStrength','temperature']) {
+        const input = document.getElementById(id);
+        const value = document.getElementById(id.replace('Strength','Value')) || document.getElementById(id + 'Value');
+        const sync = () => value.textContent = input.value;
+        input.addEventListener('input', sync); sync();
+      }
+      document.getElementById('applyWords').onclick = parseWords;
+      document.getElementById('shuffleWords').onclick = shuffleWords;
+      document.getElementById('foldButton').onclick = () => { state.running = true; };
+      document.getElementById('saveButton').onclick = saveConformation;
+      document.getElementById('resetButton').onclick = resetChain;
+      document.getElementById('exportButton').onclick = exportJSON;
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      camera.aspect = rect.width / rect.height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(rect.width, rect.height, false);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (state.running) {
+        const loops = Math.max(1, Math.round(parseFloat(document.getElementById('temperature').value) * 3));
+        for (let i = 0; i < loops; i++) stepSimulation();
+      }
+      root.rotation.y += state.running ? 0.0008 : 0.00025;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    buildGrid(); buildFunnel(); buildVersePoints(); fillDefaultInput(); bindControls(); parseWords(); resize(); animate();
+    window.addEventListener('resize', resize);
+  </script>
+</body>
+</html>
